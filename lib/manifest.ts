@@ -1,18 +1,29 @@
+import { readdir, readFile, stat } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { z } from "zod/v4";
-import { colors as c } from "@cliffy/ansi/colors";
-import { Table } from "@cliffy/table";
-import { join } from "@std/path/join";
-import { exists } from "@std/fs/exists";
-import { parse } from "@std/jsonc/parse";
+import { colors as c } from "@jsr/cliffy__ansi/colors";
+import { Table } from "@jsr/cliffy__table";
+import { parse as parseJsonc, type ParseError } from "jsonc-parser";
 import { log } from "./log.ts";
 import { getAvailableDistros } from "./distro.ts";
-import { resolve } from "@std/path/resolve";
+
+/**
+ * Checks whether a path exists on the filesystem.
+ */
+async function exists(path: string): Promise<boolean> {
+  try {
+    await stat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Base path for components. This will be resolved dynamically based on the source provided.
  * If no source is provided, it defaults to a relative 'components' directory.
  */
-const DEFAULT_COMPONENTS_BASE_PATH = resolve(Deno.cwd(), "components");
+const DEFAULT_COMPONENTS_BASE_PATH = resolve(process.cwd(), "components");
 
 /**
  * All available tags for configurations, including detected distribution IDs and a wildcard.
@@ -139,13 +150,23 @@ export async function resolveManifest(
     }
 
     // 2. Read and parse manifest.jsonc
-    const rawManifest = await Deno.readTextFile(manifestPath);
-    const parsedManifest = parse(rawManifest);
+    const rawManifest = await readFile(manifestPath, "utf8");
+    const parseErrors: ParseError[] = [];
+    const parsedManifest = parseJsonc(rawManifest, parseErrors, {
+      allowTrailingComma: true,
+    });
+    if (parseErrors.length > 0) {
+      throw new Error(
+        `Failed to parse manifest JSONC: ${parseErrors
+          .map((e) => `error ${e.error} at offset ${e.offset}`)
+          .join("; ")}`,
+      );
+    }
     const manifest = DotfileManifestSchema.parse(parsedManifest);
 
     // 3. Check that src/ directory exists
-    const srcStat = await Deno.stat(srcPath).catch(() => null);
-    if (!srcStat || !srcStat.isDirectory) {
+    const srcStat = await stat(srcPath).catch(() => null);
+    if (!srcStat || !srcStat.isDirectory()) {
       throw new Error(
         `Missing or invalid 'src/' directory for component '${cmpName}': ${srcPath}`,
       );
@@ -225,8 +246,11 @@ export async function getAvailableManifests(
     }
   } else {
     // Otherwise, read all directories in the components path and try to get their manifests.
-    for await (const entry of Deno.readDir(componentsPath)) {
-      if (entry.isDirectory) {
+    for (const entry of await readdir(componentsPath, { withFileTypes: true })) {
+      // Silently skip dot-directories (.git, .github, ...) and docs: they are not
+      // components and would only produce "Skipping component" noise.
+      if (entry.name.startsWith(".") || entry.name === "docs") continue;
+      if (entry.isDirectory()) {
         const manifest = await getManifest(entry.name, componentsPath);
         if (manifest) {
           manifests.push(manifest);

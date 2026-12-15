@@ -1,8 +1,8 @@
+import { readdir } from "node:fs/promises";
+import { join } from "node:path";
 import z from "zod/v4";
-import { colors as c } from "@cliffy/ansi/colors";
-import { join } from "@std/path/join";
-import { exists } from "@std/fs/exists";
-import { ArgumentValue } from "@cliffy/command";
+import { colors as c } from "@jsr/cliffy__ansi/colors";
+import type { ArgumentValue } from "@jsr/cliffy__command";
 import { log } from "../lib/log.ts";
 import {
   ConfigSrcSchema,
@@ -11,7 +11,7 @@ import {
   printComponentsSummaries,
 } from "../lib/manifest.ts";
 import { ensureExecutable, runShellCommand } from "../lib/shell.ts";
-import { performFileOperation, resolveHomePath } from "../lib/fs.ts";
+import { exists, performFileOperation, resolveHomePath } from "../lib/fs.ts";
 import { detectDistro } from "../lib/distro.ts";
 import { strListToArray } from "../lib/string.ts";
 
@@ -47,7 +47,6 @@ export async function getComponentBuilds(
   man: DotfileManifest,
   source?: string,
 ): Promise<string[]> {
-  // deno-lint-ignore no-explicit-any
   const commands = (man.builds as any)?.[machineId] || man.builds?.["*"] || [];
   const buildsDir = source
     ? join(source, man.name, "builds")
@@ -58,9 +57,9 @@ export async function getComponentBuilds(
     return commands;
   }
 
-  for await (const entry of Deno.readDir(fullPath)) {
+  for (const entry of await readdir(fullPath, { withFileTypes: true })) {
     const matched = entry.name.split(".")[0] === machineId;
-    if (!entry.isFile || !matched) continue;
+    if (!entry.isFile() || !matched) continue;
     const filePath = `${fullPath}/${entry.name}`;
     await ensureExecutable(filePath);
     commands.push(`bash -c "${filePath}"`);
@@ -113,11 +112,9 @@ async function installConfigs(id: string, entry: DotfileManifest, f: Flags) {
 
     if (f.skipFiles) {
       log.skip(
-        `Component: ${c.green(entry.name)}. ${
-          c.yellow(
-            "--skip-files",
-          )
-        } specified`,
+        `Component: ${c.green(entry.name)}. ${c.yellow(
+          "--skip-files",
+        )} specified`,
       );
       return;
     }
@@ -140,11 +137,9 @@ async function installConfigs(id: string, entry: DotfileManifest, f: Flags) {
 
       const icon = config.method === "symlink" ? "🔗" : "📄";
       const method = config.method.toUpperCase();
-      const msg = `${icon} ${method}: ${c.yellow(config.from)} → ${
-        c.green(
-          config.to,
-        )
-      }`;
+      const msg = `${icon} ${method}: ${c.yellow(config.from)} → ${c.green(
+        config.to,
+      )}`;
 
       console.log(msg);
 
@@ -156,9 +151,10 @@ async function installConfigs(id: string, entry: DotfileManifest, f: Flags) {
     log.success(`✔ Config: '${entry.name}' installed!`);
   } catch (err) {
     // make sure to run the run the rest when one produced error.
-    const msg = err instanceof Error
-      ? `Failed to install config for "${entry.name}". ${err.message}`
-      : `An error occured when installing config for "${entry.name}"`;
+    const msg =
+      err instanceof Error
+        ? `Failed to install config for "${entry.name}". ${err.message}`
+        : `An error occured when installing config for "${entry.name}"`;
     log.error(msg);
   }
 }
@@ -179,7 +175,7 @@ const actionInstallComponents = async (
 
   if (f.skipFiles && f.skipBuilds) {
     log.error("Can't use --only-files and --only-builds together.");
-    Deno.exit(1);
+    process.exit(1);
   }
 
   const machineId = await detectDistro();
@@ -191,10 +187,10 @@ const actionInstallComponents = async (
   );
   const filteredByTags: DotfileManifest[] = f.tags?.length
     ? all.filter((x) => {
-      return x.configs?.some((v) => {
-        return v.tags.some((z) => autoTags.includes(z));
-      });
-    })
+        return x.configs?.some((v) => {
+          return v.tags.some((z) => autoTags.includes(z));
+        });
+      })
     : all;
 
   const finalList = f.exclude?.length

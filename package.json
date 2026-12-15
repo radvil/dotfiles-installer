@@ -1,0 +1,32 @@
+{
+  "name": "dotfiles-installer",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "A flexible, manifest-driven dotfile installer.",
+  "bin": {
+    "dotbox": "./main.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "list": "tsx main.ts list",
+    "setup": "tsx main.ts install",
+    "remove": "tsx main.ts remove",
+    "debug": "tsx main.ts debug",
+    "help": "tsx main.ts --help"
+  },
+  "dependencies": {
+    "@jsr/cliffy__ansi": "1.0.0-rc.8",
+    "@jsr/cliffy__command": "1.0.0-rc.8",
+    "@jsr/cliffy__table": "1.0.0-rc.8",
+    "dax": "^0.50.2",
+    "jsonc-parser": "^3.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16"
+  }
+}

@@ -1,4 +1,4 @@
-import { colors } from "@cliffy/ansi/colors";
+import { colors } from "@jsr/cliffy__ansi/colors";
 import { log } from "../lib/log.ts";
 import { resolveManifest } from "../lib/manifest.ts";
 import z from "zod/v4";
@@ -8,7 +8,7 @@ import z from "zod/v4";
  */
 const schemaActionDebug = z.object({
   id: z.string().default("nobara"), // Default value for --id
-  sourcePath: z.string(),
+  source: z.string(),
 });
 
 /**
@@ -30,7 +30,7 @@ const actionDebugComponent = async (rawFlags: unknown, cmpName: string) => {
     log.info(`Debugging component: ${colors.green(cmpName)}`);
     log.info(`Simulated Machine ID: ${colors.yellow(flags.id)}`);
 
-    const manifest = await resolveManifest(cmpName, flags.sourcePath);
+    const manifest = await resolveManifest(cmpName, flags.source);
     log.info("Resolved Manifest:");
     console.log(colors.yellow(JSON.stringify(manifest, null, 2)));
 
@@ -38,7 +38,6 @@ const actionDebugComponent = async (rawFlags: unknown, cmpName: string) => {
       log.info("Build Commands (if any):");
       for (const key in manifest.builds) {
         log.info(`  ${colors.cyan(key)}:`);
-        // deno-lint-ignore no-explicit-any
         (manifest.builds as any)[key].forEach((cmd: string) =>
           console.log(`    - ${cmd}`),
         );

@@ -1,9 +1,14 @@
-import $ from "@david/dax";
-import { colors as c } from "@cliffy/ansi/colors";
+import { chmod, lstat } from "node:fs/promises";
+import $ from "dax";
+import { colors as c } from "@jsr/cliffy__ansi/colors";
 import { log } from "./log.ts";
 
 /**
  * Runs a shell command, logging its execution and handling dry-run scenarios.
+ *
+ * NOTE: the command is wrapped as `$`'${cmd}'`` (single-quoted for dax), preserving the
+ * original Deno-era semantics. Commands containing single quotes will break — this is a
+ * known, accepted limitation kept for parity; fix only if a real manifest needs it.
  *
  * @param cmd - The command string to execute.
  * @param dryRun - If true, the command will only be logged, not executed.
@@ -31,7 +36,7 @@ export async function runShellCommand(cmd: string, dryRun = false) {
 /**
  * Checks if a given file mode indicates executability for any user.
  *
- * @param mode - The file mode (e.g., from `Deno.FileInfo.mode`).
+ * @param mode - The file mode (e.g., from `Stats.mode`).
  * @returns True if the file is executable by owner, group, or others; otherwise, false.
  */
 function isExecutable(mode: number): boolean {
@@ -44,35 +49,29 @@ function isExecutable(mode: number): boolean {
  * its permissions to 0o755 (rwxr-xr-x).
  *
  * @param path - The path to the file.
- * @returns A promise that resolves to true if the file is executable after the operation,
- *          or false if the file does not exist.
- * @throws {Error} If an error occurs during file stat or chmod, other than NotFound.
+ * @returns True if the file is executable by owner, group, or others; otherwise, false.
+ * @throws {Error} If an error occurs during file stat or chmod, other than file-not-found.
  */
 export async function ensureExecutable(path: string): Promise<boolean> {
   try {
-    const stat = await Deno.lstat(path);
+    const stat = await lstat(path);
 
-    if (!stat.isFile) {
+    if (!stat.isFile()) {
       log.warn(`Path is not a file, skipping executable check: ${path}`);
-      return false;
-    }
-
-    if (stat.mode === null) {
-      log.warn(`Could not determine file mode for: ${path}`);
       return false;
     }
 
     if (!isExecutable(stat.mode)) {
       log.info(`Making file executable: ${path}`);
-      await Deno.chmod(path, 0o755);
+      await chmod(path, 0o755);
       // Verify after chmod
-      const newStat = await Deno.lstat(path);
-      return isExecutable(newStat.mode!);
+      const newStat = await lstat(path);
+      return isExecutable(newStat.mode);
     }
 
     return true; // Already executable
   } catch (err) {
-    if (err instanceof Deno.errors.NotFound) {
+    if (err instanceof Error && (err as NodeJS.ErrnoException).code === "ENOENT") {
       log.warn(`File not found, cannot ensure executable: ${path}`);
       return false;
     }

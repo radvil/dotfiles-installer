@@ -1,6 +1,6 @@
-# Dotfiles Installer
+# Dotfiles Installer (`dotbox`)
 
-A flexible, manifest-driven dotfile installer powered by Deno.
+A flexible, manifest-driven dotfile installer powered by Node.js.
 
 This tool allows you to manage and install dotfile components from any source directory or repository that follows a simple manifest structure. It is designed to be a standalone utility that you can use to manage one or more sets of dotfile configurations.
 
@@ -8,31 +8,48 @@ This tool allows you to manage and install dotfile components from any source di
 
 The installer works by reading `manifest.jsonc` files located within component directories. Each component is a self-contained directory that includes:
 
--   `manifest.jsonc`: A JSONC file describing the component and its files.
--   `src/`: A directory containing the actual dotfiles to be installed.
--   `builds/` (Optional): A directory for OS-specific installation scripts.
+- `manifest.jsonc`: A JSONC file describing the component and its files.
+- `src/`: A directory containing the actual dotfiles to be installed.
+- `builds/` (Optional): A directory for OS-specific installation scripts.
 
 The installer can be pointed at any directory containing this structure, allowing you to keep your dotfiles completely separate from the installer's logic.
 
 ## Prerequisites
 
-You must have [Deno](https://deno.land/) installed to run this application.
+- [Node.js](https://nodejs.org/) >= 22
+- [pnpm](https://pnpm.io/) — enable it via `corepack enable` if your Node install ships corepack, or install pnpm standalone
+
+Then install dependencies once:
+
+```bash
+pnpm install
+```
+
+TypeScript runs directly via `tsx` — there is no build step.
 
 ## Usage
 
-The installer is a command-line application with several commands.
+The installer is a command-line application with several commands, run through the pnpm scripts:
 
 ```bash
-deno run main.ts <command> [options]
+pnpm run <script> [options]
 ```
+
+> **Note:** do not put a `--` separator between the script name and the options
+> (`pnpm run list --source …`, not `pnpm run list -- --source …`). pnpm forwards a
+> literal `--` to the app, and options after it are ignored.
+
+> **Note:** the install command is exposed as the `setup` pnpm script
+> (`pnpm run setup …`). A script literally named `install` would be run by pnpm as a
+> lifecycle hook on every `pnpm install`, which we obviously don't want.
 
 ### Global Options
 
 This option can be used with any command.
 
-| Option                 | Description                                                                                                |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `-s, --source <path>`  | **Required.** The absolute or relative path to the directory containing your `components`. This is the root of your dotfiles repository. |
+| Option                | Description                                                                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `-s, --source <path>` | Path to the directory containing your components (root of your dotfiles repo). Required for `remove`/`debug`; for `list`/`install` it defaults to `./components`. |
 
 ---
 
@@ -41,63 +58,66 @@ This option can be used with any command.
 Lists all available components found in the source directory.
 
 **Usage:**
-`deno run main.ts list --source <path_to_your_dotfiles>`
+`pnpm run list --source <path_to_your_dotfiles>`
 
 **Options:**
 
-| Option                 | Description                                        | Default    |
-| ---------------------- | -------------------------------------------------- | ---------- |
-| `--tags <tags>`        | Show components matching specific tags (e.g., `nobara,fedora`). | (auto-detects OS) |
-| `--json`               | Output the list in JSON format.                    | `false`    |
-| `--table`              | Display the output in a rich table format.         | `false`    |
-| `--sort <type>`        | Sort components by `priority` or `name`.           | `priority` |
+| Option          | Description                                                     | Default           |
+| --------------- | --------------------------------------------------------------- | ----------------- |
+| `--tags <tags>` | Show components matching specific tags (e.g., `nobara,fedora`). | (auto-detects OS) |
+| `--exclude <components>` | Exclude components by name, comma-separated.           |                   |
+| `--json`        | Output the list in JSON format.                                 | `false`           |
+| `--table`       | Display the output in a rich table format (the default).        | `false`           |
+| `--sort <type>` | Sort components by `priority` or `name`.                        | `priority`        |
 
 ---
 
-### `install`
+### `install` (script: `setup`)
 
-Installs one or more components.
+Installs one or more components: first their build scripts, then their config files (symlink or copy).
 
 **Usage:**
-`deno run main.ts install --source <path_to_your_dotfiles> [component_names...]`
+`pnpm run setup --source <path_to_your_dotfiles> [component_names...]`
 
 **Arguments:**
 
-| Argument              | Description                                      |
-| --------------------- | ------------------------------------------------ |
-| `[component_names...]`| A space-separated list of component names to install. If omitted, all components are considered. |
+| Argument               | Description                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| `[component_names...]` | A space-separated list of component names to install. If omitted, all components are considered. |
 
 **Options:**
 
-| Option                 | Description                                                              | Default    |
-| ---------------------- | ------------------------------------------------------------------------ | ---------- |
-| `--tags <tags>`        | Install configs matching specific tags (e.g., `nobara,fedora`).          | (auto-detects OS) |
-| `--sort <type>`        | Sort components by `priority` or `name` before installing.               | `priority` |
-| `--skip-builds`        | Do not run any installation scripts (`builds/` directory).               | `false`    |
-| `--skip-files`         | Do not perform any file operations (symlinking or copying).              | `false`    |
-| `--dry-run`            | Simulate the entire installation process without making any changes.     | `false`    |
-| `--force`              | Force overwrite destination files if they already exist.                 | `false`    |
+| Option          | Description                                                          | Default           |
+| --------------- | -------------------------------------------------------------------- | ----------------- |
+| `--tags <tags>` | Install configs matching specific tags (e.g., `nobara,fedora`).      | (auto-detects OS) |
+| `--exclude <components>` | Exclude components by name, comma-separated.              |                   |
+| `--sort <type>` | Sort components by `priority` or `name` before installing.           | `priority`        |
+| `--skip-builds` | Do not run any installation scripts (`builds/` directory).           | `false`           |
+| `--skip-files`  | Do not perform any file operations (symlinking or copying).          | `false`           |
+| `--dry-run`     | Simulate the entire installation process without making any changes. | `false`           |
+| `--force`       | Force overwrite destination files if they already exist.             | `false`           |
 
 ---
 
 ### `remove`
 
-Removes the files and symlinks associated with a component.
+Runs the `cleanup` commands defined in each component's manifest. Note: it does not delete
+installed config files/symlinks itself — whatever cleanup commands do is what happens.
 
 **Usage:**
-`deno run main.ts remove --source <path_to_your_dotfiles> <component_names...>`
+`pnpm run remove --source <path_to_your_dotfiles> <component_names...>`
 
 **Arguments:**
 
-| Argument              | Description                                      |
-| --------------------- | ------------------------------------------------ |
-| `<component_names...>`| **Required.** A space-separated list of component names to remove. |
+| Argument               | Description                                                        |
+| ---------------------- | ------------------------------------------------------------------ |
+| `<component_names...>` | **Required.** A space-separated list of component names to remove. |
 
 **Options:**
 
-| Option      | Description                                           | Default |
-| ----------- | ----------------------------------------------------- | ------- |
-| `--dry-run` | Simulate the removal process without deleting anything. | `false` |
+| Option      | Description                                             | Default |
+| ----------- | ------------------------------------------------------- | ------- |
+| `--dry-run` | Simulate the removal process without running anything.  | `false` |
 
 ---
 
@@ -106,39 +126,44 @@ Removes the files and symlinks associated with a component.
 Displays debugging information for a specific component, such as its resolved manifest and build commands.
 
 **Usage:**
-`deno run main.ts debug --source <path_to_your_dotfiles> <component_name>`
+`pnpm run debug --source <path_to_your_dotfiles> <component_name>`
 
 **Arguments:**
 
-| Argument           | Description                                |
-| ------------------ | ------------------------------------------ |
+| Argument           | Description                                       |
+| ------------------ | ------------------------------------------------- |
 | `<component_name>` | **Required.** The name of the component to debug. |
 
 **Options:**
 
-| Option        | Description                               | Default  |
-| ------------- | ----------------------------------------- | -------- |
-| `--id <id>`   | A specific distro or machine ID to simulate for. | `nobara` |
+| Option      | Description                                      | Default  |
+| ----------- | ------------------------------------------------ | -------- |
+| `--id <id>` | A specific distro or machine ID to simulate for. | `nobara` |
 
 ## Example Workflow
 
 1.  Clone your dotfiles repository and the installer repository.
+
     ```bash
     git clone https://github.com/your-username/dotfiles.git
     git clone https://github.com/your-username/dotfiles-installer.git
     ```
 
-2.  Navigate to the installer directory.
+2.  Navigate to the installer directory and install dependencies.
+
     ```bash
     cd dotfiles-installer
+    pnpm install
     ```
 
 3.  List the components available in your dotfiles.
+
     ```bash
-    deno run main.ts list --source ../dotfiles
+    pnpm run list --source ../dotfiles
     ```
 
 4.  Install the `neovim` and `git` components.
+
     ```bash
-    deno run main.ts install --source ../dotfiles neovim git
+    pnpm run setup --source ../dotfiles neovim git
     ```

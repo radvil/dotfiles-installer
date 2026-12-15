@@ -1,4 +1,4 @@
-import { colors as c } from "@cliffy/ansi/colors";
+import { colors as c } from "@jsr/cliffy__ansi/colors";
 
 /**
  * A utility object for logging messages to the console with different styles and prefixes.

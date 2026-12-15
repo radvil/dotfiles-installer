@@ -1,5 +1,5 @@
-import { Command } from "@cliffy/command";
-import { colors as c } from "@cliffy/ansi/colors";
+import { Command } from "@jsr/cliffy__command";
+import { colors as c } from "@jsr/cliffy__ansi/colors";
 import { ActionInstall } from "./actions/install.ts";
 import { ActionList } from "./actions/list.ts";
 import { ActionRemove } from "./actions/remove.ts";
@@ -15,8 +15,8 @@ import { GlobalFlags, InstallFlags, ListFlags } from "./flags.ts";
  */
 await new Command()
   .name("dotbox")
-  .version("0.1.0")
-  .description("A flexible, manifest-driven dotfile installer powered by Deno.")
+  .version("0.2.0")
+  .description("A flexible, manifest-driven dotfile installer powered by Node.js.")
   .option(
     GlobalFlags.source.flags,
     GlobalFlags.source.desc,
@@ -62,4 +62,4 @@ await new Command()
   })
   .action(ActionDebug.Runner)
 
-  .parse(Deno.args);
+  .parse(process.argv.slice(2));

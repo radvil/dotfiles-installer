@@ -1,4 +1,5 @@
-import { colors } from "@cliffy/ansi/colors";
+import { readFile } from "node:fs/promises";
+import { colors } from "@jsr/cliffy__ansi/colors";
 import { log } from "./log.ts";
 import { DistroId, PackagerByDistro } from "../constants/distro.ts";
 
@@ -20,14 +21,14 @@ export function getAvailableDistros(): DistroId[] {
  */
 export async function detectDistro(): Promise<DistroId> {
   try {
-    const osRelease = await Deno.readTextFile("/etc/os-release");
+    const osRelease = await readFile("/etc/os-release", "utf8");
     const idMatch = osRelease.match(/^ID="?([a-zA-Z0-9]+)"?/m);
 
     const selected = idMatch?.[1]?.toLowerCase();
 
     if (!selected) {
       log.error("Could not detect distribution ID from /etc/os-release.");
-      Deno.exit(1);
+      process.exit(1);
     }
 
     const availableDistros = getAvailableDistros();
@@ -42,6 +43,6 @@ export async function detectDistro(): Promise<DistroId> {
   } catch (err) {
     const msg = err instanceof Error ? err.message : JSON.stringify(err);
     log.error(`Failed to detect distribution: ${msg}`);
-    Deno.exit(1);
+    process.exit(1);
   }
 }

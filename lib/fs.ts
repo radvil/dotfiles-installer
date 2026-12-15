@@ -1,7 +1,22 @@
-import { resolve } from "@std/path";
-import { copy, ensureDir } from "@std/fs";
+import { dirname, resolve } from "node:path";
+import { cp, lstat, mkdir, rm, stat, symlink } from "node:fs/promises";
 import { log } from "./log.ts";
-import { ConfigSrc } from "./manifest.ts";
+import type { ConfigSrc } from "./manifest.ts";
+
+/**
+ * Checks whether a path exists on the filesystem.
+ *
+ * @param path - The path to check.
+ * @returns `true` if the path exists, otherwise `false`.
+ */
+export async function exists(path: string): Promise<boolean> {
+  try {
+    await stat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Expands the '~' (home directory) symbol in a given path.
@@ -14,7 +29,7 @@ import { ConfigSrc } from "./manifest.ts";
  */
 export function resolveHomePath(path: string): string {
   if (path.startsWith("~")) {
-    const home = Deno.env.get("HOME");
+    const home = process.env.HOME;
     if (!home) {
       throw new Error(
         "Cannot resolve '~': HOME environment variable is not set.",
@@ -65,15 +80,15 @@ export async function performFileOperation(
   const { from, to } = getResolvedConfigPaths(sourcePath, cmpName, entry);
 
   try {
-    const sourceStat = await Deno.stat(from);
+    const sourceStat = await stat(from);
 
     // Ensure the parent directory of the destination path exists
-    const destDir = new URL(".", `file://${to}`).pathname;
-    await ensureDir(destDir);
+    const destDir = dirname(to);
+    await mkdir(destDir, { recursive: true });
 
     // Determine if force overwrite is active (either via CLI flag or manifest setting)
     const isForced = force || entry.force;
-    const destExists = await Deno.lstat(to).catch(() => null);
+    const destExists = await lstat(to).catch(() => null);
 
     if (destExists) {
       if (!isForced) {
@@ -83,9 +98,11 @@ export async function performFileOperation(
 
       // If forced, remove the existing destination before proceeding
       log.info(`Force removing existing destination: ${to}`);
-      await Deno.remove(to, { recursive: true }).catch((err) => {
+      await rm(to, { recursive: true }).catch((err) => {
         log.error(
-          `Failed to remove existing destination ${to}: ${err.message}`,
+          `Failed to remove existing destination ${to}: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
         );
         throw err; // Re-throw to stop the operation if removal fails
       });
@@ -93,12 +110,12 @@ export async function performFileOperation(
 
     if (entry.method === "copy") {
       log.info(`Copying from ${from} to ${to}`);
-      await copy(from, to, { overwrite: true });
+      await cp(from, to, { recursive: true });
     } else {
       // Default to symlink if method is not 'copy' or explicitly 'symlink'
-      const sourceType = sourceStat.isDirectory ? "dir" : "file";
+      const sourceType = sourceStat.isDirectory() ? "dir" : "file";
       log.info(`Symlinking ${sourceType} from ${from} to ${to}`);
-      await Deno.symlink(from, to, { type: sourceType });
+      await symlink(from, to, sourceType);
     }
     log.success(`Operation successful for ${cmpName}: ${from} -> ${to}`);
   } catch (error) {

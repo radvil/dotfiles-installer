@@ -7,7 +7,7 @@ import {
 import { log } from "../lib/log.ts";
 import { strListToArray } from "../lib/string.ts";
 import { detectDistro } from "../lib/distro.ts";
-import { colors as c } from "@cliffy/ansi/colors";
+import { colors as c } from "@jsr/cliffy__ansi/colors";
 
 const schemaActionList = z
   .object({
@@ -28,12 +28,12 @@ type Flags = z.infer<typeof schemaActionList>;
 /*
  * USAGE:
  *
- * `deno task list`
- * `deno task list --table`
- * `deno task list --json`
- * `deno task list --sort=name`
- * `deno task list --sort=name --table`
- * `deno task list --tags=nobara,arch --sort=name --table`
+ * `pnpm run list`
+ * `pnpm run list -- --table`
+ * `pnpm run list -- --json`
+ * `pnpm run list -- --sort=name`
+ * `pnpm run list -- --sort=name --table`
+ * `pnpm run list -- --tags=nobara,arch --sort=name --table`
  */
 const actionListComponents = async (rawFlags: unknown) => {
   const f: Flags = schemaActionList.parse(rawFlags);
@@ -49,10 +49,10 @@ const actionListComponents = async (rawFlags: unknown) => {
     );
     const filteredByTags: DotfileManifest[] = f.tags?.length
       ? all.filter((x) => {
-        return x.configs?.some((c) => {
-          return c.tags.some((t) => autoTags.includes(t));
-        });
-      })
+          return x.configs?.some((c) => {
+            return c.tags.some((t) => autoTags.includes(t));
+          });
+        })
       : all;
 
     const finalList = f.exclude?.length

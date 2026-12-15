@@ -1,6 +1,6 @@
 import z from "zod/v4";
-import { ArgumentValue } from "@cliffy/command";
-import { colors as c } from "@cliffy/ansi/colors";
+import type { ArgumentValue } from "@jsr/cliffy__command";
+import { colors as c } from "@jsr/cliffy__ansi/colors";
 import { log } from "../lib/log.ts";
 import { resolveManifest } from "../lib/manifest.ts";
 import { runShellCommand } from "../lib/shell.ts";
@@ -10,7 +10,7 @@ import { runShellCommand } from "../lib/shell.ts";
  */
 const schemaActionRemove = z.object({
   dryRun: z.coerce.boolean().default(false),
-  sourcePath: z.string(),
+  source: z.string(),
 });
 
 /**
@@ -34,7 +34,7 @@ const actionRemoveComponent = async (
 
   for await (const cmpName of cmpNames) {
     try {
-      const manifest = await resolveManifest(cmpName, flags.sourcePath);
+      const manifest = await resolveManifest(cmpName, flags.source);
       if (manifest.cleanup?.length) {
         log.info(`Executing cleanup commands for ${c.green(manifest.name)}:`);
         for (const cmd of manifest.cleanup) {

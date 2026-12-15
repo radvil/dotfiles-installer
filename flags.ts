@@ -61,4 +61,3 @@ export const InstallFlags = {
     desc: "Force overwrite of destination files",
   },
 };
-
