@@ -67,7 +67,12 @@ const actionListComponents = async (rawFlags: unknown) => {
       msg += ` | Excluded: ${c.yellow(f.exclude.join(","))}`;
     }
 
-    log.title(msg);
+    // In JSON mode stdout must stay pure JSON — title goes to stderr instead.
+    if (listType === "json") {
+      console.error(msg);
+    } else {
+      log.title(msg);
+    }
     printComponentsSummaries(finalList, listType);
   } catch (e) {
     const msg = e instanceof Error ? e.message : JSON.stringify(e);

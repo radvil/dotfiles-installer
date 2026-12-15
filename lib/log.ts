@@ -42,7 +42,8 @@ export const log = {
    */
   warn: (...msg: string[]) => {
     const prefix = c.bgYellow.black.bold(" WARN ");
-    console.log(`\n${prefix}`, c.yellow(msg.join(" ")));
+    // Diagnostics go to stderr so stdout stays machine-parseable (e.g. `list --json`).
+    console.error(`\n${prefix}`, c.yellow(msg.join(" ")));
   },
   /**
    * Logs an error message with a red ERROR prefix.

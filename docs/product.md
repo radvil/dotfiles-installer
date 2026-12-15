@@ -5,7 +5,7 @@
 > status, decisions, surprises, and next steps. Keep it factual and current;
 > don't let it drift from `docs/checklist.md` (execution) or `docs/plan.md` (original brief).
 
-_Last updated: Phase 7 complete — port committed on `port/node-pnpm` (not pushed)._
+_Last updated: Phase 9 complete — tests + Cliffy 1.3.1 on `post-port/quick-wins` (uncommitted). Next: Phase 10 TUI design._
 
 ## What this is
 
@@ -67,9 +67,9 @@ Current size: ~1,228 lines across `main.ts`, `flags.ts`, `actions/{list,install,
   lifecycle hook during `pnpm install`, which would fire the app on every deps install.
   Other scripts mirror the old deno tasks: list / remove / debug / help via `pnpm run …`.
 - **Cliffy via JSR npm mirror, pinned; dax via npm**: `@cliffy/*` is not on the npm registry.
-  `.npmrc` sets `@jsr:registry=https://npm.jsr.io`; `@jsr/cliffy__command|ansi|table` pinned at
-  1.0.0-rc.8 (verified working under Node/tsx) for zero API drift during the port — Cliffy 1.3.1
-  exists, upgrading is a *later*, separate decision. `@jsr/david__dax` is Deno-only at runtime
+  `.npmrc` sets `@jsr:registry=https://npm.jsr.io`; `@jsr/cliffy__command|ansi|table` were pinned at
+  1.0.0-rc.8 for zero API drift during the port, then upgraded to **1.3.1** post-port (Phase 9:
+  12/12 tests + strict typecheck + CLI parity all green). `@jsr/david__dax` is Deno-only at runtime
   (`Deno.FsFile` ReferenceError under Node), so shell execution uses npm **`dax` ^0.50.2**
   (same `$` template API, verified). zod ^4.6.7, jsonc-parser ^3.3.1, tsx ^4.23.16, @types/node ^22.
 - **JSONC trailing commas**: consumer manifests use them; `@std/jsonc` tolerated them, so
@@ -102,6 +102,17 @@ Project-local in `.agents/skills/` (installed via `npx skills add -p`, **not** g
 
 - Post-port (not in scope): make `--json` stdout pure (send title log to stderr), Cliffy 1.3.1 /
   npm-dax upgrade check, dax single-quote handling if a manifest ever needs it.
+- Post-port Phase 8 ✅ (branch `post-port/quick-wins`): pure `--json` stdout (title/warn → stderr),
+  `--dry-run` no longer chmods build files, stale `--skip-*` error text fixed, strict
+  `pnpm run typecheck` added (typescript devDep + tsconfig) and passing.
+- Roadmap added (owner request): **Phase 10 — TUI for easy, noob-friendly installation**
+  (design-first: prompt-stack spike, safe noob flow with dry-run-by-default plan summary,
+  shared installer service refactor; CLI flags untouched, non-TTY falls back to current CLI).
+- Phase 9 ✅: `test/smoke.test.ts` codifies the Phase 5 fixture (12/12 via `pnpm run test`);
+  Cliffy bumped to 1.3.1 cleanly on its back. Still queued:
+  explicit `--tags` excludes `*` configs (original semantics — decide if intended);
+  `debug --id` is display-only (doesn't filter builds); `bin: ./main.ts` won't work as an installed
+  binary (no shebang/build) if distribution beyond repo-local `pnpm run` is ever wanted.
 
 ## How the owner likes to work
 

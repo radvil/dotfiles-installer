@@ -46,6 +46,7 @@ export async function getComponentBuilds(
   machineId: string,
   man: DotfileManifest,
   source?: string,
+  dryRun = false,
 ): Promise<string[]> {
   const commands = (man.builds as any)?.[machineId] || man.builds?.["*"] || [];
   const buildsDir = source
@@ -61,7 +62,8 @@ export async function getComponentBuilds(
     const matched = entry.name.split(".")[0] === machineId;
     if (!entry.isFile() || !matched) continue;
     const filePath = `${fullPath}/${entry.name}`;
-    await ensureExecutable(filePath);
+    // A dry-run must stay read-only: simulating a build shouldn't chmod anything.
+    if (!dryRun) await ensureExecutable(filePath);
     commands.push(`bash -c "${filePath}"`);
   }
 
@@ -84,7 +86,7 @@ async function installBuilds(id: string, entry: DotfileManifest, flags: Flags) {
   log.title(`Installing component ${c.green(entry.name)}...`);
 
   try {
-    const commands = await getComponentBuilds(id, entry, flags.source);
+    const commands = await getComponentBuilds(id, entry, flags.source, flags.dryRun);
     if (!commands?.length) {
       log.skip(`${c.green(entry.name)} has no build commands.`);
       return;
@@ -174,7 +176,7 @@ const actionInstallComponents = async (
   const f: Flags = schemaActionInstall.parse(rawFlags);
 
   if (f.skipFiles && f.skipBuilds) {
-    log.error("Can't use --only-files and --only-builds together.");
+    log.error("Can't use --skip-files and --skip-builds together.");
     process.exit(1);
   }
 

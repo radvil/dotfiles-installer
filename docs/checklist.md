@@ -108,3 +108,63 @@
 - [x] P1 One commit on `port/node-pnpm`, clear message. Not pushed.
       Skills: `skills-lock.json` committed, `.agents/skills/` gitignored (owner's call)
 - [x] P2 Casual summary delivered per phase with try-it-yourself snippets
+
+## Phase 8 — Post-port quick wins ✅ done (branch `post-port/quick-wins`, uncommitted)
+- [x] P1 Pure `--json` stdout: title goes to stderr in json mode, `log.warn` → stderr;
+      `list --json` now parses raw (18 valid, also with warning-producing fixture)
+- [x] P1 `--dry-run` no longer chmods: `getComponentBuilds(..., dryRun)` skips `ensureExecutable`;
+      verified mode stays 644 under `--dry-run`
+- [x] P1 Stale error text fixed: "Can't use --skip-files and --skip-builds together."
+- [x] P1 Typecheck: `typescript` devDep + `tsconfig.json` (strict, allowImportingTsExtensions)
+      + `pnpm run typecheck` — passes clean, no code fixes needed
+- [x] P1 Table mode unchanged; install-fish dry-run still byte-identical to Deno baseline
+
+## Phase 9 — Tests first, then dependency upgrades ✅ done (uncommitted, same branch)
+- [x] P1 `test/smoke.test.ts` (`pnpm run test`, node:test + tsx): 12 tests codifying the Phase 5
+      fixture — distro list, JSONC trailing commas/comments, unknown-key stripping, warn+skip,
+      priority/name sorting, builds `"*"` fallback + both channels, dry-run-no-chmod vs real chmod,
+      symlink/copy/skip/force in temp HOME, HOME-unset throw, shell dry vs real (`bash -c` shape;
+      dax builtin `touch` mis-resolves absolute paths), strListToArray. 12/12 pass
+- [x] P1 Cliffy `@jsr/cliffy__*` 1.0.0-rc.8 → **1.3.1**: tests 12/12, strict typecheck, help/list/debug/
+      remove smoke all pass, install-fish dry-run still byte-identical to Deno baseline. Kept.
+      npm `dax` already at latest (0.50.2) — no change
+
+## Phase 10 — TUI for easy, noob-friendly installation ⏳ queued (design first)
+Goal: someone who has never used a CLI flag can run `dotbox` and install safely by answering
+plain-language prompts. Existing flag CLI stays fully working (no-TTY/piped stdin falls back to it).
+
+### Design (decide before building)
+- [ ] P1 Entry points: bare `dotbox` in a TTY, and/or explicit `dotbox tui`; `--source` still honored;
+      non-TTY stdin → current CLI behavior/help, never hang waiting for input
+- [ ] P1 Prompt stack spike: compare `@jsr/cliffy__prompt` (same ecosystem, lightweight — note it was
+      in the original deno.json but unused) vs `@inquirer/prompts` vs Ink (heaviest). Pick by
+      TTY behavior, testability (injectable prompt adapter), and output styling needs
+- [ ] P1 Noob-safe flow sketch: detect/confirm source dir (try cwd, `../dotfiles`, `--source`) →
+      show detected distro in plain words → component list grouped by priority with descriptions →
+      multi-select (sensible preselection, select-all/none) → per-component detail preview
+      (configs to link/copy, build commands — sudo commands called out explicitly) →
+      plan summary screen → dry-run ON by default for the first run, toggle to really install →
+      per-component progress → plain-language final report (what failed, why, what to do next)
+- [ ] P1 Safety rules: nothing executes before the summary; build commands need explicit consent;
+      force-overwrite of an existing destination is asked per-file, never bundled silently;
+      Ctrl-C / quit leaves no half-applied component if avoidable
+- [ ] P1 Accessibility: keyboard-only operable, status not by color alone (icons/text),
+      honors `NO_COLOR`, works at narrow terminal widths
+
+### Implementation (after design sign-off)
+- [ ] P1 Extract install orchestration from `actions/install.ts` into a reusable service
+      (`lib/installer.ts`: plan builder + executor over `getComponentBuilds`/`performFileOperation`)
+      so CLI and TUI share exactly one code path
+- [ ] P1 Prompt adapter interface (real TTY implementation + test fake); pure plan-builder functions
+      unit-tested without a terminal (selected components/tags → ordered action list)
+- [ ] P1 Build the flow screens; keep every existing flag working untouched
+- [ ] P2 Manual smoke checklist (fresh fake HOME + fixture source): select subset → dry-run plan →
+      real install → symlink/copy verified; quit mid-selection; existing-dest force prompt;
+      piped stdin fallback; `NO_COLOR` run; narrow terminal
+- [ ] P2 README TUI section with the flow explained for beginners (+ screenshot/asciinema later)
+
+## Phase 11 — Owner decisions (post-port) ⏳ queued
+- [ ] P2 `--tags` semantics: explicit `--tags arch` currently excludes `*`-only configs — intended?
+- [ ] P2 `debug --id` is display-only — make it filter builds by that ID, or drop the pretense
+- [ ] P2 Distribution: `bin: ./main.ts` won't work as an installed binary (no shebang/build) —
+      decide if repo-local `pnpm run` usage is enough, or add a small bundle step
