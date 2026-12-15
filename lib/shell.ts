@@ -14,20 +14,26 @@ import { log } from "./log.ts";
  * @param dryRun - If true, the command will only be logged, not executed.
  * @returns A promise that resolves when the command completes.
  */
-export async function runShellCommand(cmd: string, dryRun = false) {
+export async function runShellCommand(
+  cmd: string,
+  dryRun = false,
+  options: { quiet?: boolean } = {},
+) {
   if (dryRun) {
-    log.dryRun();
-    console.log(c.yellow(`Simulating command: ${cmd}`));
+    if (!options.quiet) {
+      log.dryRun();
+      console.log(c.yellow(`Simulating command: ${cmd}`));
+    }
     return;
   }
 
-  log.action(`Executing command: ${cmd}`);
+  if (!options.quiet) log.action(`Executing command: ${cmd}`);
 
   try {
     await $`'${cmd}'`;
   } catch (error) {
     const msg = error instanceof Error ? error.message : JSON.stringify(error);
-    log.error(`Command failed: ${c.red(cmd)}`, msg);
+    if (!options.quiet) log.error(`Command failed: ${c.red(cmd)}`, msg);
     // Re-throw the error to allow calling functions to handle it if necessary
     throw error;
   }

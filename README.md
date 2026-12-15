@@ -53,6 +53,30 @@ This option can be used with any command.
 
 ---
 
+### Interactive mode (`--tui`)
+
+New here? Start with the interactive mode — it's the only thing you need to type:
+
+```bash
+dotbox --tui        # or, from a clone of this repo: pnpm run tui
+```
+
+`--tui` takes no arguments except an optional `--source <path>` and/or `--dry-run`
+(`dotbox --tui --source ../dotfiles --dry-run`). With `--dry-run` the TUI goes straight to
+preview mode — you see exactly what would happen and nothing can be changed in that session.
+It walks you through everything in plain language:
+
+1. Finds your dotfiles folder for you (and asks to confirm)
+2. Lists your components — space to toggle, enter to continue
+3. Asks before replacing any file that already exists
+4. Offers a **preview first** (recommended): shows exactly what would happen, changes nothing
+5. Shows a summary and asks for a final "go?" before anything runs
+
+You can quit at any time with Ctrl-C. It needs a real terminal window; in a pipe or script it
+prints these instructions instead and exits.
+
+---
+
 ### `list`
 
 Lists all available components found in the source directory.
@@ -64,7 +88,7 @@ Lists all available components found in the source directory.
 
 | Option          | Description                                                     | Default           |
 | --------------- | --------------------------------------------------------------- | ----------------- |
-| `--tags <tags>` | Show components matching specific tags (e.g., `nobara,fedora`). | (auto-detects OS) |
+| `--tags <tags>` | Show components matching specific tags (e.g., `nobara,fedora`). Only configs carrying a requested tag match — `*`-only configs are included only with the default auto-detected tags. | (auto-detects OS) |
 | `--exclude <components>` | Exclude components by name, comma-separated.           |                   |
 | `--json`        | Output the list in JSON format.                                 | `false`           |
 | `--table`       | Display the output in a rich table format (the default).        | `false`           |
@@ -89,7 +113,7 @@ Installs one or more components: first their build scripts, then their config fi
 
 | Option          | Description                                                          | Default           |
 | --------------- | -------------------------------------------------------------------- | ----------------- |
-| `--tags <tags>` | Install configs matching specific tags (e.g., `nobara,fedora`).      | (auto-detects OS) |
+| `--tags <tags>` | Install configs matching specific tags (e.g., `nobara,fedora`). `*`-only configs are excluded when specific tags are given. | (auto-detects OS) |
 | `--exclude <components>` | Exclude components by name, comma-separated.              |                   |
 | `--sort <type>` | Sort components by `priority` or `name` before installing.           | `priority`        |
 | `--skip-builds` | Do not run any installation scripts (`builds/` directory).           | `false`           |
@@ -138,7 +162,7 @@ Displays debugging information for a specific component, such as its resolved ma
 
 | Option      | Description                                      | Default  |
 | ----------- | ------------------------------------------------ | -------- |
-| `--id <id>` | A specific distro or machine ID to simulate for. | `nobara` |
+| `--id <id>` | Show the build commands that would run for this distro ID (manifest builds for the ID or `*`, plus matching `builds/` files). | `nobara` |
 
 ## Example Workflow
 

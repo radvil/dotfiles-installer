@@ -1,19 +1,16 @@
-import { readdir } from "node:fs/promises";
-import { join } from "node:path";
 import z from "zod/v4";
-import { colors as c } from "@jsr/cliffy__ansi/colors";
 import type { ArgumentValue } from "@jsr/cliffy__command";
+import { colors as c } from "@jsr/cliffy__ansi/colors";
 import { log } from "../lib/log.ts";
+import { printComponentsSummaries } from "../lib/manifest.ts";
 import {
-  ConfigSrcSchema,
-  DotfileManifest,
-  getAvailableManifests,
-  printComponentsSummaries,
-} from "../lib/manifest.ts";
-import { ensureExecutable, runShellCommand } from "../lib/shell.ts";
-import { exists, performFileOperation, resolveHomePath } from "../lib/fs.ts";
-import { detectDistro } from "../lib/distro.ts";
+  buildInstallPlan,
+  cliInstallReporter,
+  executeInstallPlan,
+} from "../lib/installer.ts";
 import { strListToArray } from "../lib/string.ts";
+
+export { getComponentBuilds } from "../lib/installer.ts";
 
 /**
  * Schema for validating the flags passed to the install action.
@@ -35,135 +32,10 @@ const schemaActionInstall = z.object({
 type Flags = z.infer<typeof schemaActionInstall>;
 
 /**
- * Retrieves the build commands for a given component based on the machine ID.
- *
- * @param machineId - The detected machine or distribution ID.
- * @param man - The dotfile manifest for the component.
- * @param source - The optional source directory for components.
- * @returns A promise that resolves to an array of shell commands.
- */
-export async function getComponentBuilds(
-  machineId: string,
-  man: DotfileManifest,
-  source?: string,
-  dryRun = false,
-): Promise<string[]> {
-  const commands = (man.builds as any)?.[machineId] || man.builds?.["*"] || [];
-  const buildsDir = source
-    ? join(source, man.name, "builds")
-    : join("./components", man.name, "builds");
-  const fullPath = resolveHomePath(buildsDir);
-
-  if (!(await exists(fullPath))) {
-    return commands;
-  }
-
-  for (const entry of await readdir(fullPath, { withFileTypes: true })) {
-    const matched = entry.name.split(".")[0] === machineId;
-    if (!entry.isFile() || !matched) continue;
-    const filePath = `${fullPath}/${entry.name}`;
-    // A dry-run must stay read-only: simulating a build shouldn't chmod anything.
-    if (!dryRun) await ensureExecutable(filePath);
-    commands.push(`bash -c "${filePath}"`);
-  }
-
-  return commands;
-}
-
-/**
- * Installs the build dependencies and runs build scripts for a component.
- *
- * @param id - The detected machine or distribution ID.
- * @param entry - The dotfile manifest for the component.
- * @param flags - The flags passed to the install action.
- */
-async function installBuilds(id: string, entry: DotfileManifest, flags: Flags) {
-  if (flags.skipBuilds) {
-    log.skip(`${c.yellow("--skip-builds")} for ${c.green(entry.name)}...`);
-    return;
-  }
-
-  log.title(`Installing component ${c.green(entry.name)}...`);
-
-  try {
-    const commands = await getComponentBuilds(id, entry, flags.source, flags.dryRun);
-    if (!commands?.length) {
-      log.skip(`${c.green(entry.name)} has no build commands.`);
-      return;
-    }
-
-    for await (const cmd of commands) {
-      await runShellCommand(cmd, flags.dryRun);
-    }
-  } catch (error) {
-    const e = error instanceof Error ? error.message : JSON.stringify(error);
-    log.error(`Failed to execute builds for ${c.green(entry.name)}`, e);
-  }
-}
-
-/**
- * Installs the configuration files for a component.
- *
- * @param id - The detected machine or distribution ID.
- * @param entry - The dotfile manifest for the component.
- * @param f - The flags passed to the install action.
- */
-async function installConfigs(id: string, entry: DotfileManifest, f: Flags) {
-  try {
-    const configs = entry.configs;
-
-    if (f.skipFiles) {
-      log.skip(
-        `Component: ${c.green(entry.name)}. ${c.yellow(
-          "--skip-files",
-        )} specified`,
-      );
-      return;
-    }
-
-    if (!configs?.length) {
-      log.skip(`Component: ${entry.name} has no configs provided`);
-      return;
-    }
-
-    // install configs
-    log.info("Configurations:");
-
-    for await (const rawConfig of configs) {
-      const config = ConfigSrcSchema.parse(rawConfig);
-
-      // if --tags was not specified use distroId.
-      const selectedTags = f.tags ?? [id, "*"];
-      const hasTagged = config.tags.some((x) => selectedTags.includes(x));
-      if (!hasTagged) continue;
-
-      const icon = config.method === "symlink" ? "🔗" : "📄";
-      const method = config.method.toUpperCase();
-      const msg = `${icon} ${method}: ${c.yellow(config.from)} → ${c.green(
-        config.to,
-      )}`;
-
-      console.log(msg);
-
-      if (f.dryRun || !f.source) continue;
-
-      await performFileOperation(f.source, entry.name, config, f.force);
-    }
-
-    log.success(`✔ Config: '${entry.name}' installed!`);
-  } catch (err) {
-    // make sure to run the run the rest when one produced error.
-    const msg =
-      err instanceof Error
-        ? `Failed to install config for "${entry.name}". ${err.message}`
-        : `An error occured when installing config for "${entry.name}"`;
-    log.error(msg);
-  }
-}
-
-/**
  * Main runner function for the install action.
- * Parses flags, filters components, and orchestrates the installation process.
+ * Parses flags, then delegates selection + execution to the shared core
+ * in lib/installer.ts (also used by the `--tui` flow), keeping this
+ * action purely the CLI presentation: title, table, and log output.
  *
  * @param rawFlags - Raw flags object from the command line.
  * @param args - Additional arguments (component names) from the command line.
@@ -180,40 +52,37 @@ const actionInstallComponents = async (
     process.exit(1);
   }
 
-  const machineId = await detectDistro();
-  const autoTags = f.tags ?? [machineId, "*"];
-  const all: DotfileManifest[] = await getAvailableManifests(
-    f.sort,
-    cmpNames,
-    f.source,
-  );
-  const filteredByTags: DotfileManifest[] = f.tags?.length
-    ? all.filter((x) => {
-        return x.configs?.some((v) => {
-          return v.tags.some((z) => autoTags.includes(z));
-        });
-      })
-    : all;
-
-  const finalList = f.exclude?.length
-    ? filteredByTags.filter((x) => !f.exclude?.includes(x.name))
-    : filteredByTags;
+  const plan = await buildInstallPlan({
+    names: cmpNames,
+    tags: f.tags,
+    exclude: f.exclude,
+    sort: f.sort,
+    source: f.source,
+  });
 
   let msg = "Following component(s) will be installed.";
-  if (finalList.length) {
-    msg += ` Tags: ${c.yellow(autoTags.join(",").replace(",*", ""))}`;
+  if (plan.entries.length) {
+    msg += ` Tags: ${c.yellow(plan.autoTags.join(",").replace(",*", ""))}`;
   }
   if (f.exclude?.length) {
     msg += ` | Excluded: ${c.yellow(f.exclude.join(","))}`;
   }
 
   log.title(msg);
-  printComponentsSummaries(finalList, "table");
+  printComponentsSummaries(plan.entries, "table");
 
-  for await (const entry of finalList) {
-    await installBuilds(machineId, entry, f);
-    await installConfigs(machineId, entry, f);
-  }
+  await executeInstallPlan(
+    plan,
+    {
+      source: f.source,
+      tags: f.tags,
+      dryRun: f.dryRun,
+      force: f.force,
+      skipBuilds: f.skipBuilds,
+      skipFiles: f.skipFiles,
+    },
+    cliInstallReporter,
+  );
 };
 
 /**

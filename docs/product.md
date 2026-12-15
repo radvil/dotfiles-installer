@@ -5,7 +5,7 @@
 > status, decisions, surprises, and next steps. Keep it factual and current;
 > don't let it drift from `docs/checklist.md` (execution) or `docs/plan.md` (original brief).
 
-_Last updated: Phase 9 complete — tests + Cliffy 1.3.1 on `post-port/quick-wins` (uncommitted). Next: Phase 10 TUI design._
+_Last updated: Phase 11 complete — owner decisions settled on `post-port/quick-wins` (uncommitted)._
 
 ## What this is
 
@@ -108,11 +108,25 @@ Project-local in `.agents/skills/` (installed via `npx skills add -p`, **not** g
 - Roadmap added (owner request): **Phase 10 — TUI for easy, noob-friendly installation**
   (design-first: prompt-stack spike, safe noob flow with dry-run-by-default plan summary,
   shared installer service refactor; CLI flags untouched, non-TTY falls back to current CLI).
-- Phase 9 ✅: `test/smoke.test.ts` codifies the Phase 5 fixture (12/12 via `pnpm run test`);
-  Cliffy bumped to 1.3.1 cleanly on its back. Still queued:
-  explicit `--tags` excludes `*` configs (original semantics — decide if intended);
-  `debug --id` is display-only (doesn't filter builds); `bin: ./main.ts` won't work as an installed
-  binary (no shebang/build) if distribution beyond repo-local `pnpm run` is ever wanted.
+  DECIDED entry: current CLI stays the core/default; TUI = `--tui` optionally plus exactly one
+  `--source <path>` and/or `--dry-run` (owner amendments; anything else → usage error;
+  non-TTY → guidance+exit; combo rules in unit-tested `parseTuiArgs`). `--dry-run` forces
+  preview: mode/consent prompts skipped, that session cannot execute anything.
+  Verified install flow reuses manifest/build/shell/fs layers untouched; allowed core changes
+  are only: installer-service extraction, reporter hooks, per-config force hook, `--tui` intercept,
+  TUI-side source resolution. Anything beyond that list needs owner sign-off.
+  BUILT (v1): Cliffy Prompt chosen; very-noob flow in `actions/tui.ts` (welcome → found source →
+  checkbox pick → per-existing-file replace prompts → builds consent → preview-by-default →
+  plan table + final confirm → summary table report). Core micro-fixes included: builds-array copy in
+  `getComponentBuilds`, performed-vs-skipped return from `performFileOperation`. PTY-verified
+  preview + real sandbox install; `--source` combo + table confirmations added; NO_COLOR and
+  60-col narrow-terminal verified. Remaining: screenshot/asciinema for README.
+- Phase 9 ✅: `test/smoke.test.ts` codifies the Phase 5 fixture (14/14 via `pnpm run test`);
+  Cliffy bumped to 1.3.1 cleanly on its back.
+- Phase 11 ✅ owner decisions: `--tags` semantics kept as-is (documented in README);
+  `debug --id` now genuinely filters builds via `getComponentBuilds(id, …, dry=true)`;
+  distribution stays repo-local (no bundle step; revisit if PATH install is ever wanted).
+- Remaining optional: screenshot/asciinema for README TUI section.
 
 ## How the owner likes to work
 

@@ -14,6 +14,9 @@ importers:
       '@jsr/cliffy__command':
         specifier: 1.3.1
         version: 1.3.1
+      '@jsr/cliffy__prompt':
+        specifier: 1.3.1
+        version: 1.3.1
       '@jsr/cliffy__table':
         specifier: 1.3.1
         version: 1.3.1
@@ -216,11 +219,20 @@ packages:
   '@jsr/cliffy__internal@1.3.1':
     resolution: {integrity: sha512-i26tW16HBMsoB2RE73QmZdFM93bveVUeaWwscDynvIsVk2nobThfVXRjgzH3PXmQNKU2FmAkitHlqYcEZOBdJw==, tarball: https://npm.jsr.io/~/11/@jsr/cliffy__internal/1.3.1.tgz}
 
+  '@jsr/cliffy__keycode@1.3.1':
+    resolution: {integrity: sha512-gE5lQmzyy4e3E7/mBx1WSvnoT46uf7oDY+KTCPs76VHBSbGiLNgcXzJeJcyCQLYzj45Zf6w5rQiWFnwrxuxq5g==, tarball: https://npm.jsr.io/~/11/@jsr/cliffy__keycode/1.3.1.tgz}
+
+  '@jsr/cliffy__prompt@1.3.1':
+    resolution: {integrity: sha512-7xETEiwQQcMcQEA/gSi79BFF/hNs5a6JhybhmSIT88j3SfRj4IQPBZVpWLHYwTDaQLDXQs8wUL81XZRL8jhwpg==, tarball: https://npm.jsr.io/~/11/@jsr/cliffy__prompt/1.3.1.tgz}
+
   '@jsr/cliffy__table@1.3.1':
     resolution: {integrity: sha512-nme6FiT7jJ0/SLdapswVIlpxEWhfi6ZYM0gP90ASQpqNinvC/roilx77LPlNl+TVFoEqhJcVQzWcy8ax8kFfSA==, tarball: https://npm.jsr.io/~/11/@jsr/cliffy__table/1.3.1.tgz}
 
   '@jsr/cliffy__upgrade@1.3.1':
     resolution: {integrity: sha512-iXwRgWF4FZLpH89t6r1qMIErNvjSn6CAoC6SiEXxG7qQz+eQ8msknv/RoAiaSVsxU6wcKk8qwDP9mRn8pPA6RA==, tarball: https://npm.jsr.io/~/11/@jsr/cliffy__upgrade/1.3.1.tgz}
+
+  '@jsr/std__assert@1.0.19':
+    resolution: {integrity: sha512-pEj6RPkGbqlgRmyKwATp4cUs6+ijxtdrv3bq8v1d2I2CEcMEyPaO8cVKro61wGRDH4cNg8Zx6haztvK/9m7gkA==, tarball: https://npm.jsr.io/~/11/@jsr/std__assert/1.0.19.tgz}
 
   '@jsr/std__bytes@1.0.6':
     resolution: {integrity: sha512-St6yKggjFGhxS52IFLJWvkchRFbAKg2Xh8UxA4S1EGz7GJ2Ui+ssDDldj/w2c8vCxvl6qgR0HaYbKeFJNqujmA==, tarball: https://npm.jsr.io/~/11/@jsr/std__bytes/1.0.6.tgz}
@@ -531,6 +543,19 @@ snapshots:
     dependencies:
       '@jsr/std__fmt': 1.0.10
 
+  '@jsr/cliffy__keycode@1.3.1': {}
+
+  '@jsr/cliffy__prompt@1.3.1':
+    dependencies:
+      '@jsr/cliffy__ansi': 1.3.1
+      '@jsr/cliffy__internal': 1.3.1
+      '@jsr/cliffy__keycode': 1.3.1
+      '@jsr/std__assert': 1.0.19
+      '@jsr/std__fmt': 1.0.10
+      '@jsr/std__io': 0.225.3
+      '@jsr/std__path': 1.1.6
+      '@jsr/std__text': 1.0.19
+
   '@jsr/cliffy__table@1.3.1':
     dependencies:
       '@jsr/std__fmt': 1.0.10
@@ -543,6 +568,10 @@ snapshots:
       '@jsr/std__path': 1.1.6
       '@jsr/std__semver': 1.0.8
       '@jsr/std__tar': 0.1.10
+
+  '@jsr/std__assert@1.0.19':
+    dependencies:
+      '@jsr/std__internal': 1.0.14
 
   '@jsr/std__bytes@1.0.6': {}
 

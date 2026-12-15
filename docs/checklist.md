@@ -129,42 +129,79 @@
       remove smoke all pass, install-fish dry-run still byte-identical to Deno baseline. Kept.
       npm `dax` already at latest (0.50.2) — no change
 
-## Phase 10 — TUI for easy, noob-friendly installation ⏳ queued (design first)
+## Phase 10 — TUI for easy, noob-friendly installation ✅ v1 done (uncommitted)
 Goal: someone who has never used a CLI flag can run `dotbox` and install safely by answering
 plain-language prompts. Existing flag CLI stays fully working (no-TTY/piped stdin falls back to it).
 
 ### Design (decide before building)
-- [ ] P1 Entry points: bare `dotbox` in a TTY, and/or explicit `dotbox tui`; `--source` still honored;
-      non-TTY stdin → current CLI behavior/help, never hang waiting for input
-- [ ] P1 Prompt stack spike: compare `@jsr/cliffy__prompt` (same ecosystem, lightweight — note it was
-      in the original deno.json but unused) vs `@inquirer/prompts` vs Ink (heaviest). Pick by
-      TTY behavior, testability (injectable prompt adapter), and output styling needs
-- [ ] P1 Noob-safe flow sketch: detect/confirm source dir (try cwd, `../dotfiles`, `--source`) →
-      show detected distro in plain words → component list grouped by priority with descriptions →
-      multi-select (sensible preselection, select-all/none) → per-component detail preview
+- [x] P1 Entry point DECIDED (owner, amended): current CLI is the core and the default mode,
+      untouched. TUI is entered as `dotbox --tui`, optionally combined with exactly one
+      `--source <path>` and/or `--dry-run` (any order, `=`/short forms accepted —
+      `parseTuiArgs` unit-tested). `--dry-run` forces preview mode: mode-select and
+      setup/replace consent prompts are skipped and the session cannot execute.
+      `--tui` with anything else → usage error. Non-TTY → print guidance
+      (run in a terminal, or use `list`/`setup` commands) and exit — never hang on a prompt.
+      Implementation seam: intercept in `main.ts` BEFORE Cliffy parsing,
+      so no subcommand/flag surface changes at all. Provided `--source` skips folder search;
+      invalid provided path → clear error + exit 2
+- [x] P1 Prompt stack DECIDED: **Cliffy Prompt** (`@jsr/cliffy__prompt` 1.3.1, added) —
+      same ecosystem, Node-supported, lightweight Checkbox/Select/Confirm/Input. Ink/Inquirer
+      rejected as heavier than needed. Prompts isolated in `actions/tui.ts` as the single seam
+- [x] P1 Noob-safe flow implemented: detect/confirm source dir (try cwd, `../dotfiles`, `--source`) →
+      show detected distro in plain words → aligned checkbox rows (name/priority/description
+      while choosing) → multi-select (installable components preselected); on submit the
+      text list is cleared from screen and replaced by a **selected-components table** →
+      per-component preview
       (configs to link/copy, build commands — sudo commands called out explicitly) →
-      plan summary screen → dry-run ON by default for the first run, toggle to really install →
-      per-component progress → plain-language final report (what failed, why, what to do next)
-- [ ] P1 Safety rules: nothing executes before the summary; build commands need explicit consent;
-      force-overwrite of an existing destination is asked per-file, never bundled silently;
-      Ctrl-C / quit leaves no half-applied component if avoidable
-- [ ] P1 Accessibility: keyboard-only operable, status not by color alone (icons/text),
-      honors `NO_COLOR`, works at narrow terminal widths
+      plan **table** confirmation screen → dry-run ON by default, toggle to really install →
+      per-component progress → plain-language final report **table** (what failed, why, next steps)
+- [x] P1 Safety rules implemented: nothing executes before summary + final confirm (default No for
+      real installs); build commands are listed in the plan and run only after consent;
+      existing destinations are asked per-file (default No); Ctrl-C handled (SIGINT handler +
+      Cliffy's own exit-130 in raw prompts)
+- [x] P1 Accessibility: keyboard-only ✓, status by icon+text ✓; `NO_COLOR` honored via
+      `setColorEnabled(false)` in `main.ts` when present (upstream Cliffy/std-fmt only checks
+      Deno.noColor — verified 0 SGR sequences in TUI under `NO_COLOR=1`, help too);
+      narrow terminal (60 cols PTY) verified: TUI tables use `maxWidth(columns)` +
+      per-column `flexShrink` so text wraps instead of overflowing
 
 ### Implementation (after design sign-off)
-- [ ] P1 Extract install orchestration from `actions/install.ts` into a reusable service
+- [x] P1 Extract install orchestration from `actions/install.ts` into a reusable service
       (`lib/installer.ts`: plan builder + executor over `getComponentBuilds`/`performFileOperation`)
-      so CLI and TUI share exactly one code path
-- [ ] P1 Prompt adapter interface (real TTY implementation + test fake); pure plan-builder functions
-      unit-tested without a terminal (selected components/tags → ordered action list)
-- [ ] P1 Build the flow screens; keep every existing flag working untouched
-- [ ] P2 Manual smoke checklist (fresh fake HOME + fixture source): select subset → dry-run plan →
-      real install → symlink/copy verified; quit mid-selection; existing-dest force prompt;
-      piped stdin fallback; `NO_COLOR` run; narrow terminal
-- [ ] P2 README TUI section with the flow explained for beginners (+ screenshot/asciinema later)
+      so CLI and TUI share exactly one code path. VERIFIED flow (current code): parse flags →
+      skip-guard → detectDistro → getAvailableManifests → tag/exclude filter → table →
+      per component: builds (manifest distro/`*` + builds/ files, sequential, failure logged
+      then configs still run) → configs (tag intersect, dry/no-source print only, else
+      performFileOperation) → next component on any failure. Reused untouched: manifest
+      resolution/sorting, `getComponentBuilds`, `runShellCommand`, `performFileOperation`,
+      `detectDistro`, zod config schema, and the error-containment semantics
+- [x] P1 Explicit core modifications (only these, all done): (a) reporter/result hooks in the
+      extracted service + `quiet` options in `lib/shell.ts`/`lib/fs.ts`, defaulting to today's
+      log output for CLI; (b) per-config force decision hook (TUI prompt) replacing the single
+      bool; (c) `--tui` (+ optional `--source`) intercept in `main.ts`; (d) TUI-side source resolution
+      (candidates + prompt) feeding the same service — core defaulting unchanged;
+      (e) two micro-fixes TUI support required: `getComponentBuilds` copies the builds array
+      (preview+execute no longer duplicates commands), `performFileOperation` returns
+      performed-vs-skipped so summaries count honestly
+- [x] P1 Flow built in `actions/tui.ts` (prompts isolated there; plan-builder/executor unit-tested
+      via the Phase 9 suite — CLI fish dry-run still byte-identical to Deno baseline after extract)
+- [x] P1 Manual PTY smoke: preview end-to-end on real source (exit 0, fake HOME untouched);
+      real install on sandbox fixture (build failure warned + continued, existing-file prompt
+      answered No → sentinel preserved, copy installed, summary counts accurate);
+      non-TTY → guidance exit 2; `--tui --source ../dotfiles` PTY preview works (source prompt
+      skipped, plan + summary render as tables); `--tui` with any other flag → usage exit 2;
+      combo rules unit-tested (`parseTuiArgs`, 13/13); normal CLI unaffected
+- [x] P2 README TUI section added; `NO_COLOR` + 60-col narrow PTY checks pass
+- [ ] P2 Screenshot/asciinema cast for the README (asciinema not installed here; manual TODO)
 
-## Phase 11 — Owner decisions (post-port) ⏳ queued
-- [ ] P2 `--tags` semantics: explicit `--tags arch` currently excludes `*`-only configs — intended?
-- [ ] P2 `debug --id` is display-only — make it filter builds by that ID, or drop the pretense
-- [ ] P2 Distribution: `bin: ./main.ts` won't work as an installed binary (no shebang/build) —
-      decide if repo-local `pnpm run` usage is enough, or add a small bundle step
+## Phase 11 — Owner decisions (post-port) ✅ decided
+- [x] P2 `--tags` semantics: **kept as-is** (core parity). Explicit `--tags` matches only configs
+      carrying a requested tag; `*`-only configs included only under default auto-tags.
+      Documented in README (list + install option descriptions)
+- [x] P2 `debug --id`: **now filters builds by the simulated ID** via `getComponentBuilds(id, …, dry)`
+      — manifest distro/`*` builds plus matching `builds/` files, read-only (no chmod).
+      Verified: fish×nobara → dnf + nobara.sh; fish×cachyos → pacman + cachyos.sh;
+      starship×arch → pacman. Previously printed all distros' builds regardless of `--id`
+- [x] P2 Distribution: **repo-local usage is enough for now** — no bundling step added;
+      `bin: dotbox` stays as the declared binary name, package remains private, usage via
+      `pnpm run …` scripts. Revisit only if installing `dotbox` on PATH from a clone is wanted

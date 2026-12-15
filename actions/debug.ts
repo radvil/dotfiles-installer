@@ -1,6 +1,7 @@
 import { colors } from "@jsr/cliffy__ansi/colors";
 import { log } from "../lib/log.ts";
 import { resolveManifest } from "../lib/manifest.ts";
+import { getComponentBuilds } from "../lib/installer.ts";
 import z from "zod/v4";
 
 /**
@@ -34,16 +35,12 @@ const actionDebugComponent = async (rawFlags: unknown, cmpName: string) => {
     log.info("Resolved Manifest:");
     console.log(colors.yellow(JSON.stringify(manifest, null, 2)));
 
-    if (manifest.builds) {
-      log.info("Build Commands (if any):");
-      for (const key in manifest.builds) {
-        log.info(`  ${colors.cyan(key)}:`);
-        (manifest.builds as any)[key].forEach((cmd: string) =>
-          console.log(`    - ${cmd}`),
-        );
-      }
+    log.info(`Build Commands for "${flags.id}" (if any):`);
+    const builds = await getComponentBuilds(flags.id, manifest, flags.source, true);
+    if (builds.length) {
+      builds.forEach((cmd) => console.log(`    - ${cmd}`));
     } else {
-      log.info("No build commands found for this component.");
+      log.info(`No build commands found for "${flags.id}".`);
     }
   } catch (error) {
     const msg = error instanceof Error ? error.message : JSON.stringify(error);

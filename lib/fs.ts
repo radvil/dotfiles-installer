@@ -68,6 +68,8 @@ export function getResolvedConfigPaths(
  * @param cmpName - The name of the component being installed.
  * @param entry - The configuration source entry defining the file operation.
  * @param force - A boolean indicating whether to force overwrite existing destination files.
+ * @returns `true` if the operation was performed, `false` if skipped because the
+ *          destination exists and force is not set.
  * @throws {Error} If the source file/directory does not exist.
  * @throws {Error} If there's an error during file operation (e.g., permissions).
  */
@@ -76,7 +78,14 @@ export async function performFileOperation(
   cmpName: string,
   entry: ConfigSrc,
   force = false,
-) {
+  options: { quiet?: boolean } = {},
+): Promise<boolean> {
+  const say = {
+    skip: (...m: string[]) => { if (!options.quiet) log.skip(...m); },
+    info: (...m: string[]) => { if (!options.quiet) log.info(...m); },
+    success: (...m: string[]) => { if (!options.quiet) log.success(...m); },
+    error: (...m: string[]) => { if (!options.quiet) log.error(...m); },
+  };
   const { from, to } = getResolvedConfigPaths(sourcePath, cmpName, entry);
 
   try {
@@ -92,14 +101,14 @@ export async function performFileOperation(
 
     if (destExists) {
       if (!isForced) {
-        log.skip(`Destination exists and force not set -- skipping: ${to}`);
-        return;
+        say.skip(`Destination exists and force not set -- skipping: ${to}`);
+        return false;
       }
 
       // If forced, remove the existing destination before proceeding
-      log.info(`Force removing existing destination: ${to}`);
+      say.info(`Force removing existing destination: ${to}`);
       await rm(to, { recursive: true }).catch((err) => {
-        log.error(
+        say.error(
           `Failed to remove existing destination ${to}: ${
             err instanceof Error ? err.message : String(err)
           }`,
@@ -109,18 +118,19 @@ export async function performFileOperation(
     }
 
     if (entry.method === "copy") {
-      log.info(`Copying from ${from} to ${to}`);
+      say.info(`Copying from ${from} to ${to}`);
       await cp(from, to, { recursive: true });
     } else {
       // Default to symlink if method is not 'copy' or explicitly 'symlink'
       const sourceType = sourceStat.isDirectory() ? "dir" : "file";
-      log.info(`Symlinking ${sourceType} from ${from} to ${to}`);
+      say.info(`Symlinking ${sourceType} from ${from} to ${to}`);
       await symlink(from, to, sourceType);
     }
-    log.success(`Operation successful for ${cmpName}: ${from} -> ${to}`);
+    say.success(`Operation successful for ${cmpName}: ${from} -> ${to}`);
+    return true;
   } catch (error) {
     const msg = error instanceof Error ? error.message : JSON.stringify(error);
-    log.error(
+    say.error(
       `Failed to perform file operation for ${cmpName} (from: ${from}, to: ${to}): ${msg}`,
     );
     throw error; // Re-throw the error to propagate it up
